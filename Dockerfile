@@ -1,11 +1,16 @@
-FROM golang:alpine as builder
+FROM golang:1.25.4-alpine3.21 AS builder
 MAINTAINER xtaci <daniel820313@gmail.com>
-RUN apk update && \
-    apk upgrade && \
-    apk add git
-RUN go get -ldflags "-X main.VERSION=$(date -u +%Y%m%d) -s -w" github.com/xtaci/kcptun/client && go get -ldflags "-X main.VERSION=$(date -u +%Y%m%d) -s -w" github.com/xtaci/kcptun/server
+LABEL org.opencontainers.image.source=https://github.com/xtaci/kcptun
+ENV GO111MODULE=on
+RUN apk add git
+RUN git clone https://github.com/xtaci/kcptun.git
+RUN cd kcptun && \
+	go build -mod=vendor -ldflags "-X main.VERSION=$(date -u +%Y%m%d) -s -w" -o /client github.com/xtaci/kcptun/client && \
+	go build -mod=vendor -ldflags "-X main.VERSION=$(date -u +%Y%m%d) -s -w" -o /server github.com/xtaci/kcptun/server
 
-FROM alpine:3.6
-COPY --from=builder /go/bin /bin
+FROM alpine:3.18
+RUN apk add --no-cache iptables
+COPY --from=builder /client /bin
+COPY --from=builder /server /bin
 EXPOSE 29900/udp
 EXPOSE 12948
